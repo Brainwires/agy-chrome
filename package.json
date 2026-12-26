@@ -1,0 +1,11 @@
+{
+  "name": "agy-chrome",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Antigravity for Chrome (agy) — MV3 Chrome Extension + Native Messaging Bridge + MCP Server",
+  "scripts": {
+    "test": "node test/test_bridge.mjs",
+    "install:local": "bash install.sh"
+  }
+}

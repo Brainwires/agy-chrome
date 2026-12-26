@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "agy_chrome": {
+      "command": "node",
+      "args": [
+        "./mcp-server/server.mjs"
+      ]
+    }
+  }
+}

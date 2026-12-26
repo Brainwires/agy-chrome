@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Antigravity for Chrome (agy)",
+  "version": "1.0.0",
+  "description": "Connects your live Chrome browser to Antigravity (agy) over Native Messaging, with no remote debugging port or extra windows required.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuGCHeq6WHLKVoxWV/EpIbLMnC+Ekypq50SqxkyNY/eT3GRjW30psDpDTrlPd+EpQh3NXHq7yYaJ0jAo/FI/iqScZtSTwnwaKwUc66CXCmrhmIIbTZxmtxMlDqryId7ySVnmMYIbW7V1dwRljzKcHY8ymFU+YPgv2pts1FH94c+zHaMkIVkEZSfTpZ7xUJ6WZnJkVB4IZSGCP+5V2u1SMN+I0MkFZj/avtZCnCQm77zz4kdnep6azz/NlTy4XtcRej8FAXtLWQmfdefeMydprLtbK9M+Un1oo6PxNi4y6kJl9Ceqon6ygTLUjmmQp3vEaD00Z/tV+cE6mZ1gnYXsRZQIDAQAB",
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms",
+    "nativeMessaging",
+    "cookies",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content-monitor.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Antigravity for Chrome (agy)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

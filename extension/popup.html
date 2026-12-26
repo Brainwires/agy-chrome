@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Antigravity for Chrome</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 340px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid #21262d;
+      background: #161b22;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .dot.ok { background: #10b981; box-shadow: 0 0 8px #10b98188; }
+    .dot.paused { background: #f59e0b; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #21262d;
+      color: #8b949e;
+    }
+    .section {
+      padding: 12px 14px;
+      border-bottom: 1px solid #21262d;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .muted { color: #8b949e; font-size: 12px; }
+    .error { color: #f87171; font-size: 11px; margin-top: 6px; word-break: break-word; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; }
+    button {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #30363d;
+      background: #21262d;
+      color: #e6edf3;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    button:hover { background: #30363d; }
+    button.primary { background: #10b981; color: #052e16; border-color: #10b981; }
+    button.warn { background: #f59e0b; color: #271802; border-color: #f59e0b; }
+    textarea {
+      width: 100%;
+      min-height: 54px;
+      margin-top: 6px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e6edf3;
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+    .log-list {
+      max-height: 150px;
+      overflow-y: auto;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      padding: 4px 6px;
+      background: #161b22;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .log-item.fail { border-left: 2px solid #ef4444; }
+    .log-item.ok { border-left: 2px solid #10b981; }
+    .log-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8b949e; }
+    .footer {
+      padding: 8px 14px;
+      font-size: 10px;
+      color: #6e7681;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span id="dot" class="dot"></span>
+      <span>Antigravity for Chrome</span>
+    </div>
+    <span id="statusPill" class="pill">Checking...</span>
+  </div>
+
+  <div class="section">
+    <div class="row">
+      <span class="muted">Connected agy sessions</span>
+      <strong id="clients">0</strong>
+    </div>
+    <div id="errBox" class="error" style="display:none"></div>
+    <div class="actions">
+      <button id="pauseBtn">Pause</button>
+      <button id="reconnectBtn">Reconnect</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="row">
+      <span class="muted">Blocked domains (one per line)</span>
+      <button id="saveDomainsBtn" style="flex:0 0 auto; padding:3px 8px;">Save</button>
+    </div>
+    <textarea id="domains" placeholder="e.g. bank.example.com"></textarea>
+  </div>
+
+  <div class="section">
+    <div class="muted">Recent activity</div>
+    <div id="logs" class="log-list">
+      <div class="muted" style="font-size:11px; padding:4px 0;">No actions yet.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span id="extId"></span>
+    <span id="ver"></span>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
