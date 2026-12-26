@@ -10,17 +10,7 @@ Native browser automation for Antigravity (`agy`), built as a Chrome MV3 Extensi
 
 ## Architecture
 
-```
-agy (1..N sessions)  ──stdio MCP──▶  mcp-server/server.mjs
-                                            │
-                                  ~/.cache/agy-chrome/bridge.sock (0600)
-                                            │
-                                     native-host/host.mjs
-                                            │  (Chrome Native Messaging stdio)
-                                            ▼
-                              Chrome MV3 Extension (background.js)
-                           (tabs, scripting, captureVisibleTab, monitor)
-```
+![agy to Chrome bridge architecture](docs/architecture.svg)
 
 ## Quick Setup
 
