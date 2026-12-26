@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-chrome-test-"));
@@ -169,10 +170,49 @@ const cliOut = await new Promise((resolve, reject) => {
 });
 assert.equal(JSON.parse(cliOut).tabs[0].title, "Cloudflare");
 
+// 9. Test content-monitor.js keeps stack frames off chrome-extension:// and handles hostile values
+{
+  const monitorSrc = fs.readFileSync(path.join(ROOT, "extension/content-monitor.js"), "utf8");
+  const capturedStacks = [];
+  const origWarn = () => {
+    capturedStacks.push(new Error().stack || "");
+  };
+  const rejectedFetch = Promise.reject(new Error("net::ERR_BLOCKED_BY_CLIENT"));
+  rejectedFetch.catch(() => {});
+  const sandbox = {
+    console: { log() {}, info() {}, warn: origWarn, error: origWarn, debug() {} },
+    addEventListener() {},
+    fetch: () => rejectedFetch,
+    XMLHttpRequest: function XHR() {},
+    Date,
+    Error,
+    JSON,
+    String,
+    Object,
+  };
+  sandbox.XMLHttpRequest.prototype = { open() {}, send() {}, addEventListener() {} };
+  sandbox.window = sandbox;
+  vm.runInNewContext(monitorSrc, sandbox, {
+    filename: "chrome-extension://dkndofglieailkekmlfibkgdkjnebebo/content-monitor.js",
+  });
+  sandbox.console.warn("warn-test", Symbol("sym"), Object.create(null));
+  const returnedPromise = sandbox.fetch("https://example.com");
+  assert.equal(returnedPromise, rejectedFetch, "fetch wrapper must return original Promise");
+  assert.equal(capturedStacks.length, 1);
+  assert.equal(
+    capturedStacks[0].includes("chrome-extension://"),
+    false,
+    "content-monitor.js stack frame must not attribute page console.warn to chrome-extension://",
+  );
+  const logs = sandbox.__agyMonitor.getConsole();
+  assert.equal(logs.length, 1);
+  assert.match(logs[0].text, /warn-test/);
+}
+
 // Clean shutdown
 mcp.stdin.end();
 host.stdin.end();
 await new Promise((r) => setTimeout(r, 200));
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
-console.log("ALL TESTS PASSED (Native Messaging framing, 0600 socket hub, 20 MCP tools, image blocks, concurrent CLI, error handling)");
+console.log("ALL TESTS PASSED (Native Messaging framing, 0600 socket hub, 20 MCP tools, image blocks, concurrent CLI, error handling, content-monitor isolation)");

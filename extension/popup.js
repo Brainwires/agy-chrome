@@ -58,21 +58,32 @@ function render(state) {
   }
 }
 
+function sendBg(msg, cb) {
+  try {
+    chrome.runtime.sendMessage(msg, (res) => {
+      if (chrome.runtime.lastError) return;
+      if (cb) cb(res);
+    });
+  } catch {
+    // popup closing or extension reloading
+  }
+}
+
 function refresh() {
-  chrome.runtime.sendMessage({ type: "get_state" }, render);
+  sendBg({ type: "get_state" }, render);
 }
 
 pauseBtn.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ type: "set_paused", paused: !currentPaused }, refresh);
+  sendBg({ type: "set_paused", paused: !currentPaused }, refresh);
 });
 
 reconnectBtn.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ type: "reconnect" }, () => setTimeout(refresh, 400));
+  sendBg({ type: "reconnect" }, () => setTimeout(refresh, 400));
 });
 
 saveDomainsBtn.addEventListener("click", () => {
   const domains = domainsEl.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  chrome.runtime.sendMessage({ type: "set_blocked_domains", domains }, () => {
+  sendBg({ type: "set_blocked_domains", domains }, () => {
     saveDomainsBtn.textContent = "Saved";
     setTimeout(() => (saveDomainsBtn.textContent = "Save"), 1000);
     refresh();
@@ -80,4 +91,5 @@ saveDomainsBtn.addEventListener("click", () => {
 });
 
 refresh();
-setInterval(refresh, 2000);
+const pollId = setInterval(refresh, 2000);
+window.addEventListener("pagehide", () => clearInterval(pollId));

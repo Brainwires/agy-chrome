@@ -18,9 +18,13 @@ const recentActions = [];
 
 // Persist / restore user settings (pause toggle + domain blocklist)
 async function loadSettings() {
-  const data = await chrome.storage.local.get(["paused", "blockedDomains"]);
-  paused = Boolean(data.paused);
-  blockedDomains = Array.isArray(data.blockedDomains) ? data.blockedDomains : [];
+  try {
+    const data = await chrome.storage.local.get(["paused", "blockedDomains"]);
+    paused = Boolean(data.paused);
+    blockedDomains = Array.isArray(data.blockedDomains) ? data.blockedDomains : [];
+  } catch {
+    // ignore transient storage errors during browser startup
+  }
   updateBadge();
 }
 
@@ -34,36 +38,42 @@ function recordAction(tool, detail, ok = true) {
   if (recentActions.length > 25) recentActions.length = 25;
 }
 
+function swallow(p) {
+  if (p && typeof p.catch === "function") p.catch(() => {});
+}
+
 function updateBadge(busy = false) {
-  chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
+  swallow(chrome.action.setBadgeTextColor?.({ color: "#ffffff" }));
   if (paused) {
-    chrome.action.setBadgeText({ text: "II" });
-    chrome.action.setBadgeBackgroundColor({ color: "#f59e0b" });
-    chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Paused" });
+    swallow(chrome.action.setBadgeText({ text: "II" }));
+    swallow(chrome.action.setBadgeBackgroundColor({ color: "#f59e0b" }));
+    swallow(chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Paused" }));
     return;
   }
   if (!connected) {
-    chrome.action.setBadgeText({ text: "!" });
-    chrome.action.setBadgeBackgroundColor({ color: "#ef4444" });
-    chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Disconnected" });
+    swallow(chrome.action.setBadgeText({ text: "!" }));
+    swallow(chrome.action.setBadgeBackgroundColor({ color: "#ef4444" }));
+    swallow(chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Disconnected" }));
     return;
   }
   if (busy) {
-    chrome.action.setBadgeText({ text: "·" });
-    chrome.action.setBadgeBackgroundColor({ color: "#0284c7" });
-    chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Running" });
+    swallow(chrome.action.setBadgeText({ text: "·" }));
+    swallow(chrome.action.setBadgeBackgroundColor({ color: "#0284c7" }));
+    swallow(chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Running" }));
     return;
   }
   if (clientCount > 0) {
-    chrome.action.setBadgeText({ text: String(clientCount) });
-    chrome.action.setBadgeBackgroundColor({ color: "#059669" });
-    chrome.action.setTitle({
-      title: `Antigravity for Chrome (agy) - Connected (${clientCount} active)`,
-    });
+    swallow(chrome.action.setBadgeText({ text: String(clientCount) }));
+    swallow(chrome.action.setBadgeBackgroundColor({ color: "#059669" }));
+    swallow(
+      chrome.action.setTitle({
+        title: `Antigravity for Chrome (agy) - Connected (${clientCount} active)`,
+      }),
+    );
   } else {
     // Keep the toolbar icon clean and unobstructed when connected and idle.
-    chrome.action.setBadgeText({ text: "" });
-    chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Connected" });
+    swallow(chrome.action.setBadgeText({ text: "" }));
+    swallow(chrome.action.setTitle({ title: "Antigravity for Chrome (agy) - Connected" }));
   }
 }
 
@@ -1060,7 +1070,9 @@ function connectNative() {
     });
 
     p.onDisconnect.addListener(() => {
-      lastError = chrome.runtime.lastError?.message || "Native host disconnected";
+      const errMsg = chrome.runtime.lastError?.message || "Native host disconnected";
+      if (port !== p) return;
+      lastError = errMsg;
       disconnectAndScheduleReconnect();
     });
 
@@ -1076,40 +1088,64 @@ function connectNative() {
 }
 
 // Popup <-> Background messages
+const POPUP_MSG_TYPES = new Set(["get_state", "set_paused", "set_blocked_domains", "reconnect"]);
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (!msg || !POPUP_MSG_TYPES.has(msg.type)) return false;
   (async () => {
-    if (msg?.type === "get_state") {
-      sendResponse({
-        connected,
-        lastError,
-        clientCount,
-        paused,
-        blockedDomains,
-        recentActions,
-        extensionId: chrome.runtime.id,
-        version: EXTENSION_VERSION,
-      });
-    } else if (msg?.type === "set_paused") {
-      paused = Boolean(msg.paused);
-      await chrome.storage.local.set({ paused });
-      updateBadge();
-      sendResponse({ ok: true, paused });
-    } else if (msg?.type === "set_blocked_domains") {
-      blockedDomains = Array.isArray(msg.domains) ? msg.domains.map((s) => s.trim()).filter(Boolean) : [];
-      await chrome.storage.local.set({ blockedDomains });
-      sendResponse({ ok: true, blockedDomains });
-    } else if (msg?.type === "reconnect") {
-      if (port) {
-        try { port.disconnect(); } catch {}
-        port = null;
+    try {
+      if (msg.type === "get_state") {
+        sendResponse({
+          connected,
+          lastError,
+          clientCount,
+          paused,
+          blockedDomains,
+          recentActions,
+          extensionId: chrome.runtime.id,
+          version: EXTENSION_VERSION,
+        });
+      } else if (msg.type === "set_paused") {
+        paused = Boolean(msg.paused);
+        await chrome.storage.local.set({ paused });
+        updateBadge();
+        sendResponse({ ok: true, paused });
+      } else if (msg.type === "set_blocked_domains") {
+        blockedDomains = Array.isArray(msg.domains) ? msg.domains.map((s) => s.trim()).filter(Boolean) : [];
+        await chrome.storage.local.set({ blockedDomains });
+        sendResponse({ ok: true, blockedDomains });
+      } else if (msg.type === "reconnect") {
+        if (port) {
+          const old = port;
+          port = null;
+          try { old.disconnect(); } catch {}
+        }
+        reconnectDelayMs = 1000;
+        connectNative();
+        sendResponse({ ok: true, connected });
       }
-      reconnectDelayMs = 1000;
-      connectNative();
-      sendResponse({ ok: true, connected });
+    } catch (err) {
+      sendResponse({ ok: false, error: err?.message || String(err) });
     }
   })();
   return true;
 });
+
+function ensureKeepaliveAlarm() {
+  try {
+    swallow(chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 }));
+  } catch {}
+}
+
+let bootPromise = null;
+function boot() {
+  ensureKeepaliveAlarm();
+  if (!bootPromise) {
+    bootPromise = loadSettings().finally(() => {
+      bootPromise = null;
+      connectNative();
+    });
+  }
+}
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === KEEPALIVE_ALARM) {
@@ -1118,15 +1154,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 });
-  loadSettings().then(connectNative);
-});
+chrome.runtime.onInstalled.addListener(boot);
+chrome.runtime.onStartup.addListener(boot);
 
-chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 });
-  loadSettings().then(connectNative);
-});
-
-chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 });
-loadSettings().then(connectNative);
+boot();
